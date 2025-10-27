@@ -1,0 +1,105 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+import pandas as pd
+
+# ---------------- Data Setup ----------------
+resumes = []
+
+# ---------------- Functions ----------------
+def add_resume():
+    name = name_entry.get()
+    text = resume_entry.get("1.0", tk.END).strip()
+
+    if name == "" or text == "":
+        messagebox.showwarning("Warning", "Please fill all fields!")
+        return
+
+    resumes.append({"Name": name, "Resume_Text": text})
+    messagebox.showinfo("Success", f"Resume for {name} added successfully!")
+    name_entry.delete(0, tk.END)
+    resume_entry.delete("1.0", tk.END)
+    view_all()
+
+def view_all():
+    for row in tree.get_children():
+        tree.delete(row)
+    for i, res in enumerate(resumes, start=1):
+        tree.insert("", "end", values=(i, res["Name"], "Added"))
+
+def clear_all():
+    name_entry.delete(0, tk.END)
+    resume_entry.delete("1.0", tk.END)
+    job_entry.delete("1.0", tk.END)
+    for row in tree.get_children():
+        tree.delete(row)
+    resumes.clear()
+    messagebox.showinfo("Cleared", "All data cleared!")
+
+def screen_resumes():
+    job_desc = job_entry.get("1.0", tk.END).strip()
+    if not job_desc:
+        messagebox.showwarning("Warning", "Please enter a job description!")
+        return
+    if not resumes:
+        messagebox.showwarning("Warning", "Please add some resumes first!")
+        return
+
+    df = pd.DataFrame(resumes)
+    documents = [job_desc] + list(df["Resume_Text"])
+    vectorizer = TfidfVectorizer(stop_words='english')
+    tfidf_matrix = vectorizer.fit_transform(documents)
+    similarity_scores = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:]).flatten()
+    df["Match_Score (%)"] = (similarity_scores * 100).round(2)
+    df = df.sort_values(by="Match_Score (%)", ascending=False)
+
+    for row in tree.get_children():
+        tree.delete(row)
+    for i, row in df.iterrows():
+        tree.insert("", "end", values=(i+1, row["Name"], f"{row['Match_Score (%)']} %"))
+
+    messagebox.showinfo("Done", "Screening completed! Check the table below.")
+
+# ---------------- GUI ----------------
+root = tk.Tk()
+root.title("Automatic Resume Screening System")
+root.geometry("900x700")
+root.configure(bg="white")
+
+tk.Label(root, text="Automatic Resume Screening System", bg="#1976D2", fg="white",
+         font=("Arial", 16, "bold"), pady=10).pack(fill="x")
+
+frame1 = tk.Frame(root, bg="white")
+frame1.pack(pady=10)
+
+# Resume Inputs
+tk.Label(frame1, text="Candidate Name:", bg="white").grid(row=0, column=0, sticky="w", padx=5)
+name_entry = tk.Entry(frame1, width=40)
+name_entry.grid(row=0, column=1, padx=5, pady=5)
+
+tk.Label(frame1, text="Resume Text:", bg="white").grid(row=1, column=0, sticky="nw", padx=5)
+resume_entry = tk.Text(frame1, width=60, height=5)
+resume_entry.grid(row=1, column=1, padx=5, pady=5)
+
+tk.Label(frame1, text="Job Description:", bg="white").grid(row=2, column=0, sticky="nw", padx=5)
+job_entry = tk.Text(frame1, width=60, height=5)
+job_entry.grid(row=2, column=1, padx=5, pady=5)
+
+# Buttons
+btn_frame = tk.Frame(root, bg="white")
+btn_frame.pack(pady=10)
+
+tk.Button(btn_frame, text="Add Resume", bg="#2196F3", fg="white", width=15, command=add_resume).grid(row=0, column=0, padx=10)
+tk.Button(btn_frame, text="Screen Resumes", bg="#4CAF50", fg="white", width=15, command=screen_resumes).grid(row=0, column=1, padx=10)
+tk.Button(btn_frame, text="Clear All", bg="#F44336", fg="white", width=15, command=clear_all).grid(row=0, column=2, padx=10)
+tk.Button(btn_frame, text="View All", bg="#FFC107", fg="white", width=15, command=view_all).grid(row=0, column=3, padx=10)
+
+# Table
+tree = ttk.Treeview(root, columns=("ID", "Name", "Match Score"), show="headings", height=10)
+tree.heading("ID", text="ID")
+tree.heading("Name", text="Candidate Name")
+tree.heading("Match Score", text="Match Score")
+tree.pack(pady=20, fill="x")
+
+root.mainloop()
